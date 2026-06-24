@@ -1,0 +1,45 @@
+# ============================================
+# .gitignore - 智能极客桌面视觉管家
+# ============================================
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# 虚拟环境
+venv/
+.venv/
+env/
+.env/
+
+# 模型权重（体积大，可通过训练重新生成）
+models/*.pt
+!models/.gitkeep
+
+# YOLOv8 训练输出
+runs/
+
+# FiftyOne 数据
+fiftyone/
+data/raw/open_images/fiftyone/
+data/raw/open_images/*.csv
+data/raw/open_images/images/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# 临时文件
+*.log
+*.tmp

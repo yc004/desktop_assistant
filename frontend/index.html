@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能极客桌面视觉管家 | Geek Desktop Vision Butler</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Three.js CDN: 3D 粒子系统 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <!-- ============================================ -->
+    <!-- 3D 粒子画布背景 -->
+    <!-- ============================================ -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- ============================================ -->
+    <!-- 主容器 -->
+    <!-- ============================================ -->
+    <div class="app-container">
+
+        <!-- ========== 顶部标题栏 ========== -->
+        <header class="header glass-panel">
+            <div class="header-left">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="3" width="20" height="14" rx="2"/>
+                        <path d="M8 21h8M12 17v4"/>
+                        <circle cx="12" cy="10" r="3"/>
+                    </svg>
+                </div>
+                <div class="header-title">
+                    <h1>Geek Desktop <span class="highlight">Vision Butler</span></h1>
+                    <p class="subtitle">智能极客桌面视觉管家 · 端到端设备检测与资产盘点</p>
+                </div>
+            </div>
+            <div class="header-status">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">模型就绪</span>
+            </div>
+        </header>
+
+        <!-- ========== 主内容区 ========== -->
+        <main class="main-content">
+
+            <!-- 左侧：图像上传 & 预览 -->
+            <section class="panel panel-image glass-panel">
+                <div class="panel-header">
+                    <h2>📸 图像输入</h2>
+                    <span class="badge" id="badge-detect-count">--</span>
+                </div>
+
+                <!-- 上传区域 / 图像预览 -->
+                <div class="image-area" id="image-area">
+                    <div class="upload-zone" id="upload-zone">
+                        <div class="upload-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                        </div>
+                        <p class="upload-text">拖拽图片到此处 或 点击上传</p>
+                        <p class="upload-hint">支持 JPG / PNG / BMP / WEBP，最大 20MB</p>
+                        <input type="file" id="file-input" accept="image/*" hidden>
+                    </div>
+                    <div class="image-preview" id="image-preview" style="display:none;">
+                        <img id="preview-img" src="" alt="Preview">
+                        <!-- 光晕追踪层 -->
+                        <div class="glow-tracker" id="glow-tracker"></div>
+                        <!-- 十字准星 -->
+                        <div class="crosshair" id="crosshair"></div>
+                    </div>
+                </div>
+
+                <!-- 操作按钮组 -->
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="btn-detect" disabled>
+                        <span class="btn-icon">🔍</span> 执行检测
+                    </button>
+                    <button class="btn btn-secondary" id="btn-upload">
+                        <span class="btn-icon">📁</span> 选择图片
+                    </button>
+                    <button class="btn btn-outline" id="btn-camera" disabled>
+                        <span class="btn-icon">📷</span> 摄像头
+                    </button>
+                    <button class="btn btn-outline" id="btn-reset">
+                        <span class="btn-icon">↺</span> 重置
+                    </button>
+                </div>
+
+                <!-- 推理耗时 -->
+                <div class="inference-time" id="inference-time" style="display:none;">
+                    <span>⚡ 推理耗时: <strong id="time-value">0</strong> ms</span>
+                </div>
+            </section>
+
+            <!-- 右侧：检测结果 & 资产盘点 -->
+            <section class="panel panel-report glass-panel">
+                <div class="panel-header">
+                    <h2>📊 资产盘点报告</h2>
+                    <span class="badge badge-warn" id="badge-unplaced" style="display:none;">⚠️ 未归位</span>
+                </div>
+
+                <!-- 统计卡片 -->
+                <div class="stats-grid">
+                    <div class="stat-card glass-card">
+                        <div class="stat-value" id="stat-total">0</div>
+                        <div class="stat-label">设备总数</div>
+                    </div>
+                    <div class="stat-card glass-card">
+                        <div class="stat-value" id="stat-classes">0</div>
+                        <div class="stat-label">品类数</div>
+                    </div>
+                    <div class="stat-card glass-card">
+                        <div class="stat-value" id="stat-rate">--</div>
+                        <div class="stat-label">归位率</div>
+                    </div>
+                    <div class="stat-card glass-card warn">
+                        <div class="stat-value" id="stat-unplaced">0</div>
+                        <div class="stat-label">未归位</div>
+                    </div>
+                </div>
+
+                <!-- 设备清单 -->
+                <div class="inventory-section">
+                    <h3>📋 设备清单</h3>
+                    <div class="inventory-list" id="inventory-list">
+                        <div class="empty-state">
+                            <p>等待检测...</p>
+                            <span>上传桌面照片开始盘点</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 未归位警告区 -->
+                <div class="warning-section" id="warning-section" style="display:none;">
+                    <h3>⚠️ 收纳警告</h3>
+                    <div class="warning-list" id="warning-list"></div>
+                </div>
+            </section>
+        </main>
+
+        <!-- ========== 底部页脚 ========== -->
+        <footer class="footer glass-panel">
+            <span>Powered by YOLOv8 + FastAPI + PyTorch</span>
+            <span class="separator">|</span>
+            <span>v1.0.0</span>
+            <span class="separator">|</span>
+            <span id="footer-device">设备: CPU</span>
+        </footer>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- Toast 消息容器 -->
+    <!-- ============================================ -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- ============================================ -->
+    <!-- JavaScript 模块 -->
+    <!-- ============================================ -->
+    <script src="js/particles.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
