@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>桌面视觉管家 · 手机端</title>
+    <style>
+        :root {
+            --bg: #0a0e14;
+            --surface: rgba(20, 25, 40, 0.85);
+            --border: rgba(255,255,255,0.08);
+            --cyan: #00e5ff;
+            --green: #00ff94;
+            --pink: #ff0080;
+            --warn: #ffab00;
+            --danger: #ff1744;
+            --text: #e8eaed;
+            --text2: #9aa0a6;
+            --radius: 14px;
+            --blur: 20px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            height: 100%;
+            font-family: 'SF Pro Display', 'Inter', 'PingFang SC', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* ============ 粒子背景 (移动端简化版) ============ */
+        #particle-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        /* ============ 主容器 ============ */
+        .app {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 12px 16px;
+            gap: 12px;
+        }
+
+        /* ============ 顶部栏 ============ */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: var(--surface);
+            backdrop-filter: blur(var(--blur));
+            -webkit-backdrop-filter: blur(var(--blur));
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            flex-shrink: 0;
+        }
+        .topbar h1 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+        .topbar h1 span { color: var(--cyan); }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            color: var(--text2);
+        }
+        .status-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 6px var(--green);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* ============ 图像区域 ============ */
+        .image-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--surface);
+            backdrop-filter: blur(var(--blur));
+            -webkit-backdrop-filter: blur(var(--blur));
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            position: relative;
+            min-height: 0;
+        }
+        .image-area img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            color: var(--text2);
+            text-align: center;
+            padding: 20px;
+        }
+        .placeholder .icon {
+            font-size: 3rem;
+            opacity: 0.5;
+        }
+        .placeholder p {
+            font-size: 0.85rem;
+        }
+
+        /* 加载覆盖层 */
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(10,14,20,0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            z-index: 5;
+        }
+        .spinner {
+            width: 44px; height: 44px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text {
+            font-size: 0.85rem;
+            color: var(--cyan);
+        }
+
+        /* ============ 底部操作栏 ============ */
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .btn {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 14px 10px;
+            border: none;
+            border-radius: var(--radius);
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text);
+            letter-spacing: 0.02em;
+        }
+        .btn .icon { font-size: 1.4rem; }
+        .btn-capture {
+            background: var(--cyan);
+            color: #0a0e14;
+            box-shadow: 0 4px 20px rgba(0,229,255,0.3);
+        }
+        .btn-capture:active {
+            transform: scale(0.96);
+            box-shadow: 0 2px 10px rgba(0,229,255,0.5);
+        }
+        .btn-gallery {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+        .btn-gallery:active { background: rgba(255,255,255,0.14); }
+        .btn-reset {
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        .btn:disabled {
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        /* ============ 结果卡片 ============ */
+        .result-card {
+            background: var(--surface);
+            backdrop-filter: blur(var(--blur));
+            -webkit-backdrop-filter: blur(var(--blur));
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px 16px;
+            flex-shrink: 0;
+            max-height: 35vh;
+            overflow-y: auto;
+        }
+        .result-card h3 {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text2);
+            margin-bottom: 10px;
+            letter-spacing: 0.03em;
+        }
+        .result-stats {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .stat {
+            flex: 1;
+            text-align: center;
+            padding: 8px 4px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+        .stat-val {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--cyan);
+        }
+        .stat-lbl {
+            font-size: 0.6rem;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-top: 2px;
+        }
+        .stat.warn .stat-val { color: var(--warn); }
+
+        /* 设备条目 */
+        .item-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            font-size: 0.8rem;
+        }
+        .item-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .item-name { flex: 1; }
+        .item-count {
+            font-weight: 700;
+            color: var(--cyan);
+            margin-right: 8px;
+        }
+        .item-time {
+            font-size: 0.7rem;
+            color: var(--text2);
+        }
+
+        /* 未归位条目 */
+        .warn-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            margin-bottom: 4px;
+            background: rgba(255,23,68,0.08);
+            border: 1px solid rgba(255,23,68,0.15);
+            border-radius: 8px;
+            font-size: 0.75rem;
+            color: var(--danger);
+        }
+
+        /* ============ 隐藏的 input ============ */
+        input[type="file"] { display: none; }
+
+        /* ============ Toast ============ */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            border-radius: 10px;
+            background: var(--surface);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            font-size: 0.8rem;
+            z-index: 999;
+            animation: toastIn 0.3s ease-out;
+        }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="particle-canvas"></canvas>
+
+    <div class="app">
+        <!-- 顶栏 -->
+        <div class="topbar">
+            <h1>📸 桌面<span>视觉管家</span></h1>
+            <div class="status">
+                <a href="/live.html" style="color:var(--danger);text-decoration:none;font-size:0.7rem;font-weight:600;margin-right:10px;">🔴 实时</a>
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">就绪</span>
+            </div>
+        </div>
+
+        <!-- 图像区域 -->
+        <div class="image-area" id="image-area">
+            <div class="placeholder" id="placeholder">
+                <div class="icon">📱</div>
+                <p>点击下方按钮拍照<br>或从相册选择桌面照片</p>
+            </div>
+            <img id="preview-img" src="" alt="预览" style="display:none;">
+            <div class="loading-overlay" id="loading" style="display:none;">
+                <div class="spinner"></div>
+                <div class="loading-text">AI 检测中...</div>
+            </div>
+        </div>
+
+        <!-- 结果卡片 -->
+        <div class="result-card" id="result-card" style="display:none;">
+            <h3>📊 检测结果</h3>
+            <div class="result-stats">
+                <div class="stat"><div class="stat-val" id="s-total">0</div><div class="stat-lbl">设备数</div></div>
+                <div class="stat"><div class="stat-val" id="s-types">0</div><div class="stat-lbl">品类</div></div>
+                <div class="stat"><div class="stat-val" id="s-rate">--</div><div class="stat-lbl">归位率</div></div>
+                <div class="stat warn"><div class="stat-val" id="s-unplaced">0</div><div class="stat-lbl">未归位</div></div>
+            </div>
+            <div id="items-list"></div>
+            <div id="warn-list"></div>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="actions">
+            <button class="btn btn-gallery" onclick="pickFromGallery()">
+                <span class="icon">🖼️</span> 相册
+            </button>
+            <button class="btn btn-capture" onclick="capturePhoto()">
+                <span class="icon">📷</span> 拍照
+            </button>
+            <button class="btn btn-reset" onclick="resetAll()">
+                <span class="icon">↺</span> 重置
+            </button>
+        </div>
+
+        <input type="file" id="camera-input" accept="image/*" capture="environment" onchange="handleFile(this.files[0])">
+        <input type="file" id="gallery-input" accept="image/*" onchange="handleFile(this.files[0])">
+    </div>
+
+    <script>
+    // ============================================
+    // 粒子背景 (轻量版)
+    // ============================================
+    (function(){
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let W, H, particles = [];
+
+        function resize() {
+            W = canvas.width = window.innerWidth;
+            H = canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        for (let i = 0; i < 50; i++) {
+            particles.push({
+                x: Math.random() * W, y: Math.random() * H,
+                r: Math.random() * 1.5 + 0.5,
+                vx: (Math.random() - 0.5) * 0.3,
+                vy: (Math.random() - 0.5) * 0.3,
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+            particles.forEach(p => {
+                p.x += p.vx; p.y += p.vy;
+                if (p.x < 0) p.x = W;
+                if (p.x > W) p.x = 0;
+                if (p.y < 0) p.y = H;
+                if (p.y > H) p.y = 0;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0,229,255,0.15)';
+                ctx.fill();
+            });
+
+            // 连线
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 80) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.strokeStyle = `rgba(0,229,255,${0.04 * (1 - dist/80)})`;
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(draw);
+        }
+        draw();
+    })();
+
+    // ============================================
+    // 主逻辑
+    // ============================================
+    const API_BASE = window.location.origin;
+    let currentFile = null;
+
+    function capturePhoto() {
+        document.getElementById('camera-input').click();
+    }
+
+    function pickFromGallery() {
+        document.getElementById('gallery-input').click();
+    }
+
+    function handleFile(file) {
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            toast('请选择图片文件', 'error');
+            return;
+        }
+
+        currentFile = file;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            document.getElementById('preview-img').src = e.target.result;
+            document.getElementById('preview-img').style.display = 'block';
+            document.getElementById('placeholder').style.display = 'none';
+            runDetection(file);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function runDetection(file) {
+        const loading = document.getElementById('loading');
+        const resultCard = document.getElementById('result-card');
+        loading.style.display = 'flex';
+        resultCard.style.display = 'none';
+        setStatus(false, '检测中...');
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 30000);
+            const resp = await fetch(`${API_BASE}/api/v1/detect/upload?draw_boxes=true`, {
+                method: 'POST',
+                body: formData,
+                signal: controller.signal,
+            });
+            clearTimeout(timer);
+
+            if (!resp.ok) {
+                let detail = `HTTP ${resp.status}`;
+                try {
+                    const err = await resp.json();
+                    detail = err.detail || err.message || detail;
+                } catch {}
+                throw new Error(detail);
+            }
+
+            const data = await resp.json();
+            loading.style.display = 'none';
+
+            if (data.image_base64) {
+                document.getElementById('preview-img').src = `data:image/jpeg;base64,${data.image_base64}`;
+            }
+
+            renderResult(data.report);
+            resultCard.style.display = 'block';
+            setStatus(true, `${data.process_time_ms}ms`);
+            toast(data.message, 'success');
+
+        } catch (err) {
+            loading.style.display = 'none';
+            setStatus(false, '错误');
+            if (err.name === 'AbortError') {
+                toast('请求超时，请检查网络连接', 'error');
+            } else if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
+                toast('无法连接服务器，请确认后端已启动', 'error');
+            } else {
+                toast('检测失败: ' + err.message, 'error');
+            }
+            console.error(err);
+        }
+    }
+
+    function renderResult(report) {
+        document.getElementById('s-total').textContent = report.total_devices;
+        document.getElementById('s-types').textContent = report.unique_classes;
+        document.getElementById('s-rate').textContent = `${(report.compliance_rate * 100).toFixed(0)}%`;
+        document.getElementById('s-unplaced').textContent = report.unplaced_count;
+
+        // 设备清单
+        const colors = ['#00ff94','#ff6b35','#00e5ff','#ff0080','#ffd600','#b347ea','#64ffda','#ffab00','#e040fb','#448aff','#00e5ff','#ff3d00'];
+        const items = document.getElementById('items-list');
+        items.innerHTML = '';
+        const entries = Object.entries(report.by_class).sort((a,b) => b[1] - a[1]);
+        entries.forEach(([name, count], i) => {
+            items.innerHTML += `
+                <div class="item-row">
+                    <span class="item-dot" style="background:${colors[i%colors.length]};box-shadow:0 0 6px ${colors[i%colors.length]}"></span>
+                    <span class="item-name">${name}</span>
+                    <span class="item-count">×${count}</span>
+                </div>`;
+        });
+
+        // 未归位警告
+        const warnList = document.getElementById('warn-list');
+        warnList.innerHTML = '';
+        if (report.unplaced && report.unplaced.length > 0) {
+            report.unplaced.forEach(d => {
+                warnList.innerHTML += `
+                    <div class="warn-row">
+                        <span>⚠️</span>
+                        <span>${d.class_name}</span>
+                        <span style="margin-left:auto;opacity:0.7">${(d.confidence*100).toFixed(0)}%</span>
+                    </div>`;
+            });
+        }
+    }
+
+    function setStatus(ok, text) {
+        document.getElementById('status-text').textContent = text;
+        const dot = document.getElementById('status-dot');
+        dot.style.background = ok ? 'var(--green)' : 'var(--danger)';
+        dot.style.boxShadow = `0 0 6px ${ok ? 'var(--green)' : 'var(--danger)'}`;
+    }
+
+    function resetAll() {
+        currentFile = null;
+        document.getElementById('preview-img').style.display = 'none';
+        document.getElementById('preview-img').src = '';
+        document.getElementById('placeholder').style.display = 'flex';
+        document.getElementById('result-card').style.display = 'none';
+        document.getElementById('camera-input').value = '';
+        document.getElementById('gallery-input').value = '';
+        setStatus(true, '就绪');
+    }
+
+    function toast(msg, type) {
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        if (type === 'error') el.style.borderLeft = '2px solid var(--danger)';
+        if (type === 'success') el.style.borderLeft = '2px solid var(--green)';
+        document.body.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 2500);
+    }
+
+    // 初始化: 检查后端
+    (async function init() {
+        try {
+            const resp = await fetch(`${API_BASE}/api/v1/health`);
+            if (resp.ok) setStatus(true, '就绪');
+        } catch(e) {
+            setStatus(false, '离线');
+            toast('后端未连接，请启动 python backend/main.py', 'error');
+        }
+    })();
+
+    // 支持粘贴图片
+    document.addEventListener('paste', (e) => {
+        const item = e.clipboardData?.items?.[0];
+        if (item?.type?.startsWith('image/')) {
+            handleFile(item.getAsFile());
+        }
+    });
+    </script>
+</body>
+</html>

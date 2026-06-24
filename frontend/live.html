@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>实时检测 · 桌面视觉管家</title>
+    <style>
+        :root {
+            --bg: #0a0e14;
+            --surface: rgba(20,25,40,0.85);
+            --border: rgba(255,255,255,0.08);
+            --cyan: #00e5ff;
+            --green: #00ff94;
+            --pink: #ff0080;
+            --warn: #ffab00;
+            --danger: #ff1744;
+            --text: #e8eaed;
+            --text2: #9aa0a6;
+            --radius: 14px;
+            --blur: 20px;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        html,body{
+            height:100%;
+            font-family:'SF Pro Display','Inter','PingFang SC',system-ui,sans-serif;
+            background:var(--bg);
+            color:var(--text);
+            -webkit-tap-highlight-color:transparent;
+            overflow:hidden;
+        }
+        /* ============ 主布局 ============ */
+        .app{
+            display:flex;
+            flex-direction:column;
+            height:100vh; height:100dvh;
+            max-width:900px;
+            margin:0 auto;
+            padding:10px 14px;
+            gap:8px;
+        }
+        /* ============ 顶栏 ============ */
+        .topbar{
+            display:flex; align-items:center; justify-content:space-between;
+            padding:8px 16px;
+            background:var(--surface);
+            backdrop-filter:blur(var(--blur));
+            -webkit-backdrop-filter:blur(var(--blur));
+            border:1px solid var(--border);
+            border-radius:var(--radius);
+            flex-shrink:0;
+        }
+        .topbar h1{font-size:0.9rem;font-weight:700}
+        .topbar h1 span{color:var(--cyan)}
+        .topbar-right{display:flex;align-items:center;gap:12px}
+        .fps-badge{
+            font-size:0.7rem;font-weight:700;font-variant-numeric:tabular-nums;
+            padding:3px 10px;border-radius:20px;
+            background:rgba(0,229,255,0.15);color:var(--cyan);
+            border:1px solid rgba(0,229,255,0.25);
+            min-width:60px;text-align:center;
+        }
+        .btn-back{
+            font-size:0.75rem;font-weight:600;font-family:inherit;
+            padding:6px 14px;border-radius:20px;cursor:pointer;
+            background:rgba(255,255,255,0.08);color:var(--text2);
+            border:1px solid rgba(255,255,255,0.1);
+            transition:all 0.2s;
+        }
+        .btn-back:hover{background:rgba(255,255,255,0.14);color:var(--text)}
+        /* ============ 摄像头区域 ============ */
+        .cam-container{
+            flex:1; display:flex; align-items:center; justify-content:center;
+            position:relative; overflow:hidden;
+            background:#000; border-radius:var(--radius);
+            border:1px solid var(--border);
+            min-height:0;
+        }
+        .cam-container video,
+        .cam-container canvas{
+            position:absolute;
+            width:100%; height:100%;
+            object-fit:contain;
+        }
+        .cam-container video{z-index:1}
+        .cam-container canvas{z-index:2}
+        .cam-placeholder{
+            display:flex;flex-direction:column;align-items:center;gap:12px;
+            color:var(--text2);z-index:0;
+        }
+        .cam-placeholder .icon{font-size:3rem;opacity:0.5}
+        .cam-placeholder p{font-size:0.85rem}
+        /* 检测覆盖层 */
+        .detect-overlay{
+            position:absolute;z-index:3;pointer-events:none;
+            top:0;left:0;width:100%;height:100%;
+        }
+        /* 检测框标签 (CSS 定位，位于 canvas 上层) */
+        .detect-label{
+            position:absolute; pointer-events:none; z-index:4;
+            font-size:0.65rem;font-weight:700;
+            color:#fff;white-space:nowrap;
+            text-shadow: 0 0 4px rgba(0,0,0,0.8);
+            transition: all 0.15s ease-out;
+        }
+        .detect-label .dot{
+            display:inline-block;width:6px;height:6px;border-radius:50%;
+            margin-right:3px;vertical-align:middle;
+        }
+        /* 收纳区边框指示 */
+        .zone-indicator{
+            position:absolute;pointer-events:none;z-index:2;
+            border:2px dashed rgba(255,171,0,0.5);
+            border-radius:8px;
+            display:none;
+        }
+        /* ============ 底部控制栏 ============ */
+        .controls{
+            display:flex;gap:10px;align-items:center;flex-shrink:0;
+        }
+        .btn{
+            display:flex;flex-direction:column;align-items:center;gap:2px;
+            padding:12px 16px;border:none;border-radius:var(--radius);
+            font-family:inherit;font-size:0.72rem;font-weight:600;
+            cursor:pointer;transition:all 0.2s;color:var(--text);
+            letter-spacing:0.02em;
+        }
+        .btn .icon{font-size:1.3rem}
+        .btn-start{
+            flex:1; background:var(--cyan); color:#0a0e14;
+            box-shadow:0 4px 20px rgba(0,229,255,0.3);
+        }
+        .btn-start:active{transform:scale(0.96)}
+        .btn-start.running{
+            background:var(--danger);
+            box-shadow:0 4px 20px rgba(255,23,68,0.4);
+            animation: pulse-btn 1.5s infinite;
+        }
+        @keyframes pulse-btn{
+            0%,100%{box-shadow:0 4px 20px rgba(255,23,68,0.4)}
+            50%{box-shadow:0 4px 40px rgba(255,23,68,0.7)}
+        }
+        .btn-switch{
+            background:rgba(255,255,255,0.08);
+            border:1px solid rgba(255,255,255,0.12);
+        }
+        .btn-switch:active{background:rgba(255,255,255,0.14)}
+        .btn-switch.active{
+            border-color:var(--cyan);
+            color:var(--cyan);
+            background:rgba(0,229,255,0.1);
+        }
+        /* ============ 检测统计条 ============ */
+        .stats-bar{
+            display:flex;gap:8px;flex-shrink:0;
+        }
+        .stat-chip{
+            flex:1;text-align:center;
+            padding:8px 4px;border-radius:10px;
+            background:var(--surface);
+            backdrop-filter:blur(var(--blur));
+            -webkit-backdrop-filter:blur(var(--blur));
+            border:1px solid var(--border);
+        }
+        .stat-chip .val{
+            font-size:1.1rem;font-weight:800;color:var(--cyan);
+            font-variant-numeric:tabular-nums;
+        }
+        .stat-chip .lbl{
+            font-size:0.6rem;color:var(--text2);
+            text-transform:uppercase;letter-spacing:0.05em;margin-top:2px;
+        }
+        .stat-chip.warn .val{color:var(--warn)}
+        .stat-chip.good .val{color:var(--green)}
+
+        /* ============ 设备 mini 列表 ============ */
+        .item-scroll{
+            display:flex;gap:6px;overflow-x:auto;flex-shrink:0;
+            padding-bottom:6px;
+            -webkit-overflow-scrolling:touch;
+        }
+        .item-scroll::-webkit-scrollbar{height:3px}
+        .item-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:3px}
+        .mini-chip{
+            display:flex;align-items:center;gap:5px;
+            padding:6px 10px;border-radius:20px;
+            background:rgba(0,229,255,0.08);
+            border:1px solid rgba(0,229,255,0.15);
+            font-size:0.7rem;font-weight:600;white-space:nowrap;
+            flex-shrink:0;
+        }
+        .mini-chip .dot{
+            width:7px;height:7px;border-radius:50%;
+        }
+        .mini-chip .count{
+            color:var(--cyan);font-variant-numeric:tabular-nums;
+        }
+        .mini-chip.warn{
+            background:rgba(255,23,68,0.08);
+            border-color:rgba(255,23,68,0.2);
+        }
+        .mini-chip.warn .count{color:var(--danger)}
+
+        /* ============ Toast ============ */
+        .toast{
+            position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+            padding:10px 20px;border-radius:10px;
+            background:var(--surface);backdrop-filter:blur(20px);
+            border:1px solid var(--border);font-size:0.8rem;z-index:999;
+            animation:toastIn 0.3s ease-out;
+        }
+        @keyframes toastIn{
+            from{opacity:0;transform:translateX(-50%) translateY(10px)}
+            to{opacity:1;transform:translateX(-50%) translateY(0)}
+        }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <!-- 顶栏 -->
+    <div class="topbar">
+        <h1>🔴 实时<span>检测模式</span></h1>
+        <div class="topbar-right">
+            <span class="fps-badge" id="fps-badge">-- FPS</span>
+            <button class="btn-back" onclick="location.href='/'">← 返回</button>
+        </div>
+    </div>
+
+    <!-- 摄像头画面 -->
+    <div class="cam-container" id="cam-container">
+        <div class="cam-placeholder" id="placeholder">
+            <div class="icon">📷</div>
+            <p>点击「开始检测」启动实时识别</p>
+        </div>
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+        <div class="zone-indicator" id="zone-indicator"></div>
+    </div>
+
+    <!-- 统计条 -->
+    <div class="stats-bar">
+        <div class="stat-chip"><div class="val" id="s-total">0</div><div class="lbl">设备数</div></div>
+        <div class="stat-chip"><div class="val" id="s-types">0</div><div class="lbl">品类</div></div>
+        <div class="stat-chip good"><div class="val" id="s-rate">--</div><div class="lbl">归位率</div></div>
+        <div class="stat-chip warn"><div class="val" id="s-unplaced">0</div><div class="lbl">未归位</div></div>
+    </div>
+
+    <!-- 检测设备 mini 列表 -->
+    <div class="item-scroll" id="item-scroll"></div>
+
+    <!-- 控制按钮 -->
+    <div class="controls">
+        <button class="btn btn-switch" id="btn-switch-cam" onclick="switchCamera()">📷<span>切换</span></button>
+        <button class="btn btn-start" id="btn-start" onclick="toggleDetection()">▶<span>开始检测</span></button>
+        <button class="btn btn-switch" id="btn-zone" onclick="toggleZone()">📐<span>显示收纳区</span></button>
+    </div>
+</div>
+
+<script>
+// ============================================
+// 主控逻辑
+// ============================================
+const COLORS = [
+    '#00ff94','#ff6b35','#00e5ff','#ff0080','#ffd600','#b347ea',
+    '#64ffda','#ffab00','#e040fb','#448aff','#ff3d00','#00e5ff',
+    '#7cff6b','#ff6bf7','#6bd9ff','#ffb86b','#b86bff','#6bffc8',
+    '#ff6b6b','#6b9fff'
+];
+
+let ws = null;
+let stream = null;
+let running = false;
+let facingMode = 'environment';
+let showZoneOverlay = true;
+let lastDetections = [];
+let fpsCounter = 0, fpsLastTime = performance.now(), currentFps = 0;
+
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const btnStart = document.getElementById('btn-start');
+
+// ============ 摄像头 ============
+async function initCamera() {
+    try {
+        if (stream) { stream.getTracks().forEach(t => t.stop()); }
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: facingMode,
+                width: { ideal: 640 },
+                height: { ideal: 480 }
+            },
+            audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        document.getElementById('placeholder').style.display = 'none';
+        video.style.display = 'block';
+        return true;
+    } catch(e) {
+        console.error('摄像头错误:', e);
+        toast('无法访问摄像头: ' + e.message, 'error');
+        return false;
+    }
+}
+
+function switchCamera() {
+    facingMode = facingMode === 'environment' ? 'user' : 'environment';
+    if (running) {
+        initCamera().then(() => {
+            document.getElementById('btn-switch-cam').classList.toggle('active', facingMode === 'user');
+        });
+    } else {
+        initCamera();
+        document.getElementById('btn-switch-cam').classList.toggle('active', facingMode === 'user');
+    }
+}
+
+// ============ WebSocket 检测 ============
+async function toggleDetection() {
+    if (running) {
+        stopDetection();
+        return;
+    }
+
+    // 初始化摄像头
+    if (!stream) {
+        const ok = await initCamera();
+        if (!ok) return;
+    }
+
+    // 匹配 canvas 尺寸
+    const resize = () => {
+        const rect = video.getBoundingClientRect();
+        if (rect.width > 0) {
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    // 连接 WebSocket
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${location.host}/ws/detect`;
+    ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+        running = true;
+        btnStart.innerHTML = '⏹<span>停止检测</span>';
+        btnStart.classList.add('running');
+        toast('实时检测已启动', 'success');
+        processFrame();
+    };
+
+    ws.onmessage = (e) => {
+        try {
+            const data = JSON.parse(e.data);
+            if (data.error) { console.warn(data.error); return; }
+            lastDetections = data.detections || [];
+            updateStats(data);
+            drawOverlay(data);
+            updateFps(data.process_ms);
+        } catch(err) {}
+    };
+
+    ws.onerror = () => {
+        toast('WebSocket 连接失败', 'error');
+        stopDetection();
+    };
+
+    ws.onclose = () => {
+        if (running) {
+            toast('连接已断开', 'info');
+            stopDetection();
+        }
+    };
+}
+
+function stopDetection() {
+    running = false;
+    if (ws) { ws.close(); ws = null; }
+    btnStart.innerHTML = '▶<span>开始检测</span>';
+    btnStart.classList.remove('running');
+    // 清除画面
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    clearLabels();
+    document.getElementById('fps-badge').textContent = '-- FPS';
+    document.getElementById('s-total').textContent = '0';
+    document.getElementById('s-types').textContent = '0';
+    document.getElementById('s-rate').textContent = '--';
+    document.getElementById('s-unplaced').textContent = '0';
+    document.getElementById('item-scroll').innerHTML = '';
+}
+
+function processFrame() {
+    if (!running || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+    // 绘制视频到 canvas
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // 提取 JPEG blob → 发送
+    canvas.toBlob((blob) => {
+        if (blob && ws && ws.readyState === WebSocket.OPEN) {
+            blob.arrayBuffer().then(buf => ws.send(buf));
+        }
+    }, 'image/jpeg', 0.75);
+
+    // 控制发送频率 (~15fps)
+    setTimeout(() => {
+        if (running) requestAnimationFrame(processFrame);
+    }, 66);
+}
+
+// ============ 可视化覆盖层 ============
+const labelLayer = document.createElement('div');
+labelLayer.className = 'detect-overlay';
+document.getElementById('cam-container').appendChild(labelLayer);
+
+function clearLabels() {
+    labelLayer.innerHTML = '';
+}
+
+function drawOverlay(data) {
+    clearLabels();
+
+    if (!data.detections || data.detections.length === 0) return;
+
+    const camContainer = document.getElementById('cam-container');
+    const camRect = camContainer.getBoundingClientRect();
+    const scaleX = camRect.width / data.frame_w;
+    const scaleY = camRect.height / data.frame_h;
+
+    // 绘制收纳区指示
+    const zoneIndicator = document.getElementById('zone-indicator');
+    if (showZoneOverlay) {
+        zoneIndicator.style.display = 'block';
+        zoneIndicator.style.left = `${0.50 * camRect.width}px`;
+        zoneIndicator.style.top = `${0.30 * camRect.height}px`;
+        zoneIndicator.style.width = `${0.30 * camRect.width}px`;
+        zoneIndicator.style.height = `${0.40 * camRect.height}px`;
+    } else {
+        zoneIndicator.style.display = 'none';
+    }
+
+    data.detections.forEach(d => {
+        const [x1, y1, x2, y2] = d.bbox;
+        const color = COLORS[d.class_id % COLORS.length];
+
+        // 在 canvas 上绘制边界框
+        const cx = (x1 + x2) / 2 * scaleX;
+        const cy = (y1 + y2) / 2 * scaleY;
+        const bw = (x2 - x1) * scaleX;
+        const bh = (y2 - y1) * scaleY;
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        const sx = x1 * scaleX, sy = y1 * scaleY;
+        ctx.strokeRect(sx, sy, bw, bh);
+
+        // 十字准星
+        ctx.strokeStyle = color + '80';
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy);
+        ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10);
+        ctx.stroke();
+
+        // CSS 标签（显示在 canvas 上层，避免被清空）
+        const label = document.createElement('div');
+        label.className = 'detect-label';
+        label.style.left = `${sx}px`;
+        label.style.top = `${sy - 18}px`;
+        label.innerHTML = `<span class="dot" style="background:${color};box-shadow:0 0 6px ${color}"></span>${d.class_name} ${(d.confidence*100).toFixed(0)}%`;
+        labelLayer.appendChild(label);
+    });
+}
+
+// ============ 统计更新 ============
+function updateStats(data) {
+    const dets = data.detections || [];
+    document.getElementById('s-total').textContent = dets.length;
+
+    // 品类数
+    const types = new Set(dets.map(d => d.class_name));
+    document.getElementById('s-types').textContent = types.size;
+
+    // 归位判定（基于收纳区中心点碰撞）
+    const zone = { x: 0.65, y: 0.50, w: 0.30, h: 0.40 };
+    let placed = 0, unplaced = 0;
+    dets.forEach(d => {
+        const [cx, cy] = [d.bbox_norm[0], d.bbox_norm[1]];
+        const inZone = cx >= zone.x - zone.w/2 && cx <= zone.x + zone.w/2 &&
+                       cy >= zone.y - zone.h/2 && cy <= zone.y + zone.h/2;
+        if (inZone) placed++; else unplaced++;
+    });
+    const total = placed + unplaced;
+    document.getElementById('s-rate').textContent = total > 0 ? `${(placed/total*100).toFixed(0)}%` : '--';
+    document.getElementById('s-unplaced').textContent = unplaced;
+
+    // mini 设备列表
+    const counts = {};
+    dets.forEach(d => { counts[d.class_name] = (counts[d.class_name]||0)+1; });
+    const itemScroll = document.getElementById('item-scroll');
+    itemScroll.innerHTML = Object.entries(counts)
+        .sort((a,b) => b[1]-a[1])
+        .map(([name, count], i) => {
+            const isWarn = dets.filter(d => d.class_name === name &&
+                !(d.bbox_norm[0] >= zone.x-zone.w/2 && d.bbox_norm[0] <= zone.x+zone.w/2 &&
+                  d.bbox_norm[1] >= zone.y-zone.h/2 && d.bbox_norm[1] <= zone.y+zone.h/2)
+            ).length > 0;
+            return `<div class="mini-chip${isWarn ? ' warn' : ''}">
+                <span class="dot" style="background:${COLORS[i%COLORS.length]}"></span>
+                ${name} <span class="count">×${count}</span>
+            </div>`;
+        }).join('');
+}
+
+function updateFps(processMs) {
+    fpsCounter++;
+    const now = performance.now();
+    if (now - fpsLastTime >= 1000) {
+        currentFps = Math.round(fpsCounter / ((now - fpsLastTime) / 1000));
+        fpsCounter = 0;
+        fpsLastTime = now;
+    }
+    document.getElementById('fps-badge').textContent = `${currentFps} FPS`;
+}
+
+// ============ 收纳区 ============
+function toggleZone() {
+    showZoneOverlay = !showZoneOverlay;
+    document.getElementById('zone-indicator').style.display = showZoneOverlay ? 'block' : 'none';
+    document.getElementById('btn-zone').classList.toggle('active', showZoneOverlay);
+    document.getElementById('btn-zone').querySelector('span').textContent =
+        showZoneOverlay ? '隐藏收纳区' : '显示收纳区';
+}
+
+// ============ Toast ============
+function toast(msg, type) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    if (type === 'error') el.style.borderLeft = '2px solid var(--danger)';
+    if (type === 'success') el.style.borderLeft = '2px solid var(--green)';
+    document.body.appendChild(el);
+    setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 2500);
+}
+
+// ============ 初始化 ============
+// 自动请求摄像头预览（不启动检测）
+initCamera().catch(() => {});
+
+// 键盘快捷键
+document.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        toggleDetection();
+    }
+    if (e.key === 'z' || e.code === 'KeyZ') toggleZone();
+});
+</script>
+</body>
+</html>

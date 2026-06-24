@@ -43,3 +43,4 @@ data/raw/open_images/images/
 # 临时文件
 *.log
 *.tmp
+yolov8n.pt

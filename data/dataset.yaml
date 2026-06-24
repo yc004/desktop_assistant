@@ -1,43 +1,33 @@
 # ============================================
 # YOLOv8 数据集配置
-# 请将标注后的图片放入对应目录
 # ============================================
 
-# 数据集根目录（相对于此配置文件）
 path: .
 
-# 训练集
 train: dataset/images/train
 
-# 验证集
 val: dataset/images/val
 
-# 类别数量（数码设备 + 摄影器材）
 nc: 20
 
-# 类别名称（与 config/settings.yaml 保持一致）
-# 英文名用于 YOLO 训练内部标识
 names:
-  # ---- 数码外设 (0-7) ----
-  0: "USB-Drive"
-  1: "SD-Card"
-  2: "TF-Card"
-  3: "Type-C-Dongle"
-  4: "USB-Dongle"
-  5: "Type-C-Cable"
-  6: "Lightning-Cable"
-  7: "Card-Reader"
-  # ---- 数码配件 (8-11) ----
-  8: "Wireless-Earbuds"
-  9: "Smart-Watch"
-  10: "Portable-HDD"
-  11: "Charger"
-  # ---- 摄影器材 (12-19) ----
-  12: "Camera-Body"
-  13: "Camera-Lens"
-  14: "Tripod"
-  15: "Flash"
-  16: "Filter"
-  17: "Camera-Battery"
-  18: "Lens-Cap"
-  19: "Camera-Bag"
+  0: "U盘"
+  1: "SD卡"
+  2: "TF卡"
+  3: "Type-C转接头"
+  4: "USB转接头"
+  5: "Type-C数据线"
+  6: "Lightning数据线"
+  7: "读卡器"
+  8: "无线耳机"
+  9: "智能手表"
+  10: "移动硬盘"
+  11: "充电头"
+  12: "相机机身"
+  13: "相机镜头"
+  14: "三脚架"
+  15: "闪光灯"
+  16: "滤镜"
+  17: "相机电池"
+  18: "镜头盖"
+  19: "相机包"

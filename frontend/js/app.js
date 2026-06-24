@@ -429,6 +429,38 @@
     }
 
     // ============================================
+    // LAN 手机扫码
+    // ============================================
+    async function loadLanInfo() {
+        try {
+            const resp = await fetch(`${API.BASE_URL}/api/v1/lan-info`);
+            const data = await resp.json();
+            document.getElementById("qr-image").src = data.qr_code_url;
+            document.getElementById("qr-image").style.display = "block";
+            document.getElementById("qr-spinner").style.display = "none";
+            document.getElementById("lan-url").textContent = data.mobile_url;
+        } catch (e) {
+            document.getElementById("qr-spinner").style.display = "none";
+            document.getElementById("lan-url").textContent = "(无法获取 IP，请确保后端已启动)";
+        }
+    }
+
+    document.getElementById("btn-lan").addEventListener("click", () => {
+        document.getElementById("lan-modal").style.display = "flex";
+        loadLanInfo();
+    });
+
+    document.getElementById("btn-close-lan").addEventListener("click", () => {
+        document.getElementById("lan-modal").style.display = "none";
+    });
+
+    document.getElementById("lan-modal").addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) {
+            document.getElementById("lan-modal").style.display = "none";
+        }
+    });
+
+    // ============================================
     // 启动
     // ============================================
     document.addEventListener("DOMContentLoaded", init);

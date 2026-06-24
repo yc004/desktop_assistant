@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物品管理 · 桌面视觉管家</title>
+    <style>
+        :root {
+            --bg: #0a0e14; --surface: rgba(20,25,40,0.85); --border: rgba(255,255,255,0.08);
+            --cyan: #00e5ff; --green: #00ff94; --pink: #ff0080; --warn: #ffab00; --danger: #ff1744;
+            --text: #e8eaed; --text2: #9aa0a6; --radius: 14px; --blur: 20px;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{
+            font-family:'SF Pro Display','Inter','PingFang SC',system-ui,sans-serif;
+            background:var(--bg);color:var(--text);min-height:100vh;
+        }
+        .app{max-width:700px;margin:0 auto;padding:16px 20px}
+        /* topbar */
+        .topbar{
+            display:flex;align-items:center;justify-content:space-between;
+            padding:12px 20px;margin-bottom:16px;
+            background:var(--surface);backdrop-filter:blur(var(--blur));
+            -webkit-backdrop-filter:blur(var(--blur));
+            border:1px solid var(--border);border-radius:var(--radius);
+        }
+        .topbar h1{font-size:1rem;font-weight:700}
+        .topbar h1 span{color:var(--cyan)}
+        .btn-back{
+            font-size:0.8rem;font-weight:600;text-decoration:none;
+            padding:6px 14px;border-radius:20px;
+            background:rgba(255,255,255,0.08);color:var(--text2);
+            border:1px solid rgba(255,255,255,0.1);
+        }
+        .btn-back:hover{color:var(--text)}
+        /* stats */
+        .stats{display:flex;gap:10px;margin-bottom:16px}
+        .stat{
+            flex:1;text-align:center;padding:12px 8px;border-radius:var(--radius);
+            background:var(--surface);backdrop-filter:blur(var(--blur));
+            -webkit-backdrop-filter:blur(var(--blur));border:1px solid var(--border);
+        }
+        .stat-val{font-size:1.4rem;font-weight:800;color:var(--cyan)}
+        .stat-lbl{font-size:0.65rem;color:var(--text2);text-transform:uppercase;margin-top:2px}
+        /* add form */
+        .add-form{
+            display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;
+            padding:16px;border-radius:var(--radius);
+            background:var(--surface);backdrop-filter:blur(var(--blur));
+            -webkit-backdrop-filter:blur(var(--blur));border:1px solid var(--border);
+        }
+        .add-form input,.add-form select{
+            flex:1;min-width:120px;padding:10px 14px;border-radius:10px;
+            background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);
+            color:var(--text);font-family:inherit;font-size:0.85rem;
+            outline:none;transition:border 0.2s;
+        }
+        .add-form input:focus,.add-form select:focus{border-color:var(--cyan)}
+        .add-form select option{background:var(--bg);color:var(--text)}
+        .btn{
+            padding:10px 20px;border:none;border-radius:10px;cursor:pointer;
+            font-family:inherit;font-size:0.85rem;font-weight:600;
+            transition:all 0.2s;white-space:nowrap;
+        }
+        .btn-add{background:var(--cyan);color:#0a0e14}
+        .btn-add:hover{box-shadow:0 0 20px rgba(0,229,255,0.3)}
+        .btn-cancel{background:rgba(255,255,255,0.08);color:var(--text2)}
+        /* items list */
+        .items-list{display:flex;flex-direction:column;gap:6px}
+        .item-row{
+            display:flex;align-items:center;gap:12px;padding:12px 16px;
+            border-radius:12px;background:var(--surface);
+            backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));
+            border:1px solid var(--border);transition:border 0.2s;
+        }
+        .item-row:hover{border-color:rgba(255,255,255,0.15)}
+        .item-id{
+            width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+            border-radius:8px;background:rgba(0,229,255,0.1);color:var(--cyan);
+            font-size:0.75rem;font-weight:700;flex-shrink:0;
+        }
+        .item-name{flex:1;font-size:0.88rem;font-weight:500}
+        .badge{
+            font-size:0.65rem;font-weight:600;padding:3px 10px;border-radius:20px;
+            border:1px solid;white-space:nowrap;
+        }
+        .badge-gadget{color:var(--cyan);border-color:rgba(0,229,255,0.3);background:rgba(0,229,255,0.08)}
+        .badge-accessory{color:var(--warn);border-color:rgba(255,171,0,0.3);background:rgba(255,171,0,0.08)}
+        .badge-photo{color:var(--pink);border-color:rgba(255,0,128,0.3);background:rgba(255,0,128,0.08)}
+        .badge-other{color:var(--text2);border-color:rgba(255,255,255,0.15);background:rgba(255,255,255,0.04)}
+        .item-actions{display:flex;gap:6px}
+        .btn-sm{
+            padding:5px 10px;border:1px solid rgba(255,255,255,0.1);border-radius:8px;
+            cursor:pointer;font-size:0.7rem;font-weight:600;font-family:inherit;
+            background:rgba(255,255,255,0.04);color:var(--text2);transition:all 0.2s;
+        }
+        .btn-sm:hover{background:rgba(255,255,255,0.1);color:var(--text)}
+        .btn-sm.danger:hover{background:rgba(255,23,68,0.15);border-color:var(--danger);color:var(--danger)}
+        /* edit inline */
+        .item-row.editing{border-color:var(--cyan);box-shadow:0 0 20px rgba(0,229,255,0.1)}
+        .item-row.editing .item-name{display:none}
+        .item-row.editing .edit-form{display:flex}
+        .edit-form{display:none;gap:6px;flex:1;align-items:center;flex-wrap:wrap}
+        .edit-form input,.edit-form select{
+            padding:8px 12px;border-radius:8px;font-size:0.82rem;font-family:inherit;
+            background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.15);
+            color:var(--text);outline:none;
+        }
+        .edit-form input:focus,.edit-form select:focus{border-color:var(--cyan)}
+        .edit-form select option{background:var(--bg);color:var(--text)}
+        /* toast */
+        .toast{
+            position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+            padding:10px 24px;border-radius:10px;z-index:999;
+            background:var(--surface);backdrop-filter:blur(20px);
+            border:1px solid var(--border);font-size:0.8rem;
+            animation:toastIn 0.3s;
+        }
+        @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="topbar">
+        <h1>📋 物品<span>管理</span></h1>
+        <a href="/" class="btn-back">← 返回首页</a>
+    </div>
+
+    <!-- 统计 -->
+    <div class="stats">
+        <div class="stat"><div class="stat-val" id="s-total">0</div><div class="stat-lbl">总物品</div></div>
+        <div class="stat"><div class="stat-val" id="s-gadget">0</div><div class="stat-lbl">数码外设</div></div>
+        <div class="stat"><div class="stat-val" id="s-accessory">0</div><div class="stat-lbl">数码配件</div></div>
+        <div class="stat"><div class="stat-val" id="s-photo">0</div><div class="stat-lbl">摄影器材</div></div>
+    </div>
+
+    <!-- 添加表单 -->
+    <div class="add-form" id="add-form">
+        <input type="text" id="new-name" placeholder="物品名称，如：无人机、GoPro..." maxlength="30">
+        <select id="new-category">
+            <option value="数码外设">数码外设</option>
+            <option value="数码配件">数码配件</option>
+            <option value="摄影器材">摄影器材</option>
+        </select>
+        <button class="btn btn-add" onclick="addItem()">＋ 添加</button>
+    </div>
+
+    <!-- 物品列表 -->
+    <div class="items-list" id="items-list">
+        <div style="text-align:center;padding:40px;color:var(--text2)">加载中...</div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const API_BASE = window.location.origin;
+
+const CAT_COLORS = {
+    '数码外设': 'badge-gadget',
+    '数码配件': 'badge-accessory',
+    '摄影器材': 'badge-photo',
+    '其他': 'badge-other',
+};
+
+let items = [];
+
+// ============ 加载列表 ============
+async function loadItems() {
+    try {
+        const resp = await fetch(`${API_BASE}/api/v1/items`);
+        const data = await resp.json();
+        items = data.items;
+        render();
+    } catch(e) {
+        toast('加载失败: ' + e.message, 'error');
+    }
+}
+
+function render() {
+    // 统计
+    document.getElementById('s-total').textContent = items.length;
+    document.getElementById('s-gadget').textContent = items.filter(i=>i.category==='数码外设').length;
+    document.getElementById('s-accessory').textContent = items.filter(i=>i.category==='数码配件').length;
+    document.getElementById('s-photo').textContent = items.filter(i=>i.category==='摄影器材').length;
+
+    // 列表
+    const list = document.getElementById('items-list');
+    if (items.length === 0) {
+        list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text2)">还没有物品，用上方表单添加</div>';
+        return;
+    }
+    list.innerHTML = items.map((item, idx) => `
+        <div class="item-row" id="row-${item.id}">
+            <div class="item-id">${item.id}</div>
+            <span class="item-name">${esc(item.name)}</span>
+            <span class="badge ${CAT_COLORS[item.category] || 'badge-other'}">${item.category}</span>
+            <span class="badge badge-other" style="font-size:0.6rem">ID:${item.id}</span>
+            <div class="item-actions">
+                <button class="btn-sm" onclick="startEdit(${item.id})">✏️ 编辑</button>
+                <button class="btn-sm danger" onclick="deleteItem(${item.id})">🗑 删除</button>
+            </div>
+            <!-- 内联编辑表单（默认隐藏）-->
+            <div class="edit-form" id="edit-form-${item.id}">
+                <input type="text" id="edit-name-${item.id}" value="${esc(item.name)}" maxlength="30">
+                <select id="edit-cat-${item.id}">
+                    <option value="数码外设" ${item.category==='数码外设'?'selected':''}>数码外设</option>
+                    <option value="数码配件" ${item.category==='数码配件'?'selected':''}>数码配件</option>
+                    <option value="摄影器材" ${item.category==='摄影器材'?'selected':''}>摄影器材</option>
+                </select>
+                <button class="btn btn-add" onclick="saveEdit(${item.id})">💾 保存</button>
+                <button class="btn btn-cancel" onclick="cancelEdit(${item.id})">取消</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+// ============ 添加 ============
+async function addItem() {
+    const name = document.getElementById('new-name').value.trim();
+    const category = document.getElementById('new-category').value;
+    if (!name) { toast('请输入名称', 'error'); return; }
+
+    try {
+        const resp = await fetch(`${API_BASE}/api/v1/items`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name, category}),
+        });
+        const data = await resp.json();
+        if (data.success) {
+            document.getElementById('new-name').value = '';
+            toast(`✅ 已添加: ${name}`);
+            loadItems();
+        } else {
+            toast('添加失败', 'error');
+        }
+    } catch(e) {
+        toast('添加失败: ' + e.message, 'error');
+    }
+}
+
+// ============ 编辑 ============
+function startEdit(id) {
+    document.getElementById(`row-${id}`).classList.add('editing');
+    document.getElementById(`edit-name-${id}`).focus();
+}
+
+function cancelEdit(id) {
+    document.getElementById(`row-${id}`).classList.remove('editing');
+}
+
+async function saveEdit(id) {
+    const name = document.getElementById(`edit-name-${id}`).value.trim();
+    const category = document.getElementById(`edit-cat-${id}`).value;
+    if (!name) { toast('名称不能为空', 'error'); return; }
+
+    try {
+        const resp = await fetch(`${API_BASE}/api/v1/items/${id}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name, category}),
+        });
+        const data = await resp.json();
+        if (data.success) {
+            cancelEdit(id);
+            toast(`✅ 已更新: ${name}`);
+            loadItems();
+        }
+    } catch(e) {
+        toast('更新失败: ' + e.message, 'error');
+    }
+}
+
+// ============ 删除 ============
+async function deleteItem(id) {
+    const item = items.find(i => i.id === id);
+    if (!confirm(`确定删除 "${item?.name}" (ID:${id})？\n删除后其余物品会重新编号。`)) return;
+
+    try {
+        const resp = await fetch(`${API_BASE}/api/v1/items/${id}`, {method: 'DELETE'});
+        const data = await resp.json();
+        if (data.success) {
+            toast(`🗑 已删除 ID:${id}，剩余 ${data.remaining} 个物品`);
+            loadItems();
+        }
+    } catch(e) {
+        toast('删除失败: ' + e.message, 'error');
+    }
+}
+
+// ============ 快捷键 ============
+document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        addItem();
+    }
+    if (e.key === 'Escape') {
+        items.forEach(i => cancelEdit(i.id));
+    }
+});
+
+function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
+
+function toast(msg, type) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    if (type === 'error') el.style.borderLeft = '2px solid var(--danger)';
+    el.style.zIndex = '9999';
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => {el.style.opacity='0';el.style.transition='0.3s';setTimeout(()=>el.remove(),300)},2500);
+}
+
+// init
+loadItems();
+</script>
+</body>
+</html>

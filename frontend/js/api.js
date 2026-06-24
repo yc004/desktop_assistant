@@ -31,21 +31,39 @@ const API = (function () {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+        let response;
         try {
-            const response = await fetch(url, {
+            response = await fetch(url, {
                 ...options,
                 signal: controller.signal,
             });
-
-            if (!response.ok) {
-                const errorBody = await response.json().catch(() => ({}));
-                throw new Error(errorBody.detail || errorBody.message || `HTTP ${response.status}`);
-            }
-
-            return await response.json();
-        } finally {
+        } catch (err) {
             clearTimeout(timer);
+            if (err.name === "AbortError") {
+                throw new Error("请求超时，请检查网络或缩小图片");
+            }
+            throw new Error(`无法连接服务器 (${BASE_URL})，请确认后端已启动`);
         }
+        clearTimeout(timer);
+
+        if (!response.ok) {
+            // 尝试解析错误体（可能是 JSON 或 HTML）
+            let detail = `HTTP ${response.status}`;
+            try {
+                const errorBody = await response.json();
+                detail = errorBody.detail || errorBody.message || detail;
+            } catch {
+                const text = await response.text().catch(() => "");
+                if (text.includes("<!DOCTYPE") || text.includes("<html")) {
+                    detail = `服务器返回错误页 (${response.status})，请检查 API 路径`;
+                } else {
+                    detail = text.slice(0, 200) || detail;
+                }
+            }
+            throw new Error(detail);
+        }
+
+        return await response.json();
     }
 
     // ============================================

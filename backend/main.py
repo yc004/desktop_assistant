@@ -28,7 +28,7 @@ import uvicorn
 
 from src.utils import load_config
 from src.detect import Detector
-from backend.routes import router, set_detector
+from backend.routes import router, router_ws, set_detector
 
 
 # ============================================
@@ -102,6 +102,7 @@ app.add_middleware(
 
 # 注册路由
 app.include_router(router)
+app.include_router(router_ws)
 
 
 # ============================================

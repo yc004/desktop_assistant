@@ -35,10 +35,32 @@
                 </div>
             </div>
             <div class="header-status">
+                <button class="btn-lan" id="btn-lan" title="手机扫码拍照上传">
+                    📱 手机拍照
+                </button>
                 <span class="status-dot" id="status-dot"></span>
                 <span id="status-text">模型就绪</span>
             </div>
         </header>
+
+        <!-- ========== 手机扫码弹窗 ========== -->
+        <div class="modal-overlay" id="lan-modal" style="display:none;">
+            <div class="modal-content glass-panel">
+                <button class="modal-close" id="btn-close-lan">&times;</button>
+                <h2>📱 手机拍照上传</h2>
+                <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:16px;">
+                    手机连接同一 WiFi，扫描二维码或输入地址
+                </p>
+                <div class="qr-container">
+                    <img id="qr-image" src="" alt="QR Code" style="width:220px;height:220px;border-radius:12px;">
+                    <div class="spinner" id="qr-spinner" style="width:40px;height:40px;border:2px solid rgba(255,255,255,0.1);border-top-color:var(--neon-cyan);border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+                </div>
+                <p class="lan-url" id="lan-url" style="margin-top:12px;font-size:0.85rem;color:var(--neon-cyan);word-break:break-all;text-align:center;"></p>
+                <p style="font-size:0.7rem;color:var(--text-tertiary);margin-top:4px;text-align:center;">
+                    点击 📷 即可调用手机摄像头拍照检测
+                </p>
+            </div>
+        </div>
 
         <!-- ========== 主内容区 ========== -->
         <main class="main-content">
@@ -84,6 +106,12 @@
                     <button class="btn btn-outline" id="btn-camera" disabled>
                         <span class="btn-icon">📷</span> 摄像头
                     </button>
+                    <a href="/manage.html" class="btn btn-outline">
+                        <span class="btn-icon">📋</span> 物品管理
+                    </a>
+                    <a href="/live.html" class="btn btn-live">
+                        <span class="btn-icon">🔴</span> 实时检测
+                    </a>
                     <button class="btn btn-outline" id="btn-reset">
                         <span class="btn-icon">↺</span> 重置
                     </button>

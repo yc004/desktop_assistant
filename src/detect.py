@@ -47,14 +47,21 @@ class Detector:
     def _load_model(self, weights_path: str):
         """加载 YOLOv8 模型权重。"""
         weight_file = Path(weights_path)
+        self.is_custom_model = weight_file.exists()
 
-        if not weight_file.exists():
-            # 如果没有训练好的权重，尝试使用官方预训练模型
+        if not self.is_custom_model:
+            # 通用预训练模型（COCO 80 类）
             print(f"⚠️  未找到权重 {weights_path}，使用默认 yolov8n.pt 进行演示。")
             print("💡 请先运行 src/train.py 训练自定义模型。")
             self.model = YOLO("yolov8n.pt")
+            # 使用 COCO 80 类名称
+            self.class_names = self.model.names
+            self.num_classes = len(self.class_names)
+            print(f"📋 使用 COCO 预训练类别: {self.num_classes} 类")
         else:
             self.model = YOLO(str(weight_file))
+            self.num_classes = len(self.class_names)
+            print(f"📋 使用自定义模型类别: {self.num_classes} 类")
 
         # 将模型移到目标设备
         self.model.to(self.device.type if self.device.type != "mps" else "cpu")
